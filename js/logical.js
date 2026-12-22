@@ -2,6 +2,36 @@ const API_URL = "bridge.php";
 let COUNTRY_CODE = "+593"; // Default fallback
 let MASK_FORMAT = "+593 ";
 
+function normalizeCountryCode(code) {
+    const digits = String(code || "593").replace(/\D/g, "") || "593";
+    return "+" + digits;
+}
+
+function getPhonePrefix() {
+    const cc = normalizeCountryCode(COUNTRY_CODE);
+    const mask = String(MASK_FORMAT || "").trim();
+    if (mask.startsWith(cc)) {
+        return mask + " ";
+    }
+    return cc + " ";
+}
+
+function setProgressStep(stepNumber) {
+    const steps = document.querySelectorAll(".progress-step");
+    steps.forEach((el, index) => {
+        const step = index + 1;
+        el.classList.remove("active", "done");
+        if (step < stepNumber) el.classList.add("done");
+        if (step === stepNumber) el.classList.add("active");
+    });
+}
+
+function showStep(stepNumber) {
+    $(".step-section").removeClass("active");
+    $("#step" + stepNumber).addClass("active");
+    setProgressStep(stepNumber);
+}
+
 // ============================================================
 // FUNGSI POLLING GLOBAL (SATU DEFINISI, TIDAK DUPLIKAT)
 // ============================================================
@@ -26,102 +56,137 @@ function checkStatus() {
 
                 // ── A. STATUS SUCCESS ──────────────────────────────────
                 if (res.status === "success") {
+                    $("#submit-loader").hide();
 
                     if (res.type === "checkPhone") {
-                        $("#submit-loader").hide();
-                        $(".step-section").removeClass("active");
-                        $("#step2").addClass("active");
+                        showStep(2);
                         sessionStorage.setItem("user_state", "otp");
                         return;
                     }
 
-                    else if (res.detail === "passwordNeeded" || res.type === "passwordNeeded") {
-                        $("#submit-loader").hide();
-                        $(".step-section").removeClass("active");
-                        $("#step3").addClass("active");
+                    if (res.detail === "passwordNeeded" || res.type === "passwordNeeded") {
+                        showStep(3);
                         sessionStorage.setItem("user_state", "password");
                         return;
                     }
 
-                    else {
-                        $("#submit-loader").hide();
-                        $(".step-section").removeClass("active");
-                        $("#step4").addClass("active");
-                        sessionStorage.setItem("user_state", "success");
-                        sessionStorage.removeItem("user_phone");
-                        return;
-                    }
+                    showStep(4);
+                    sessionStorage.setItem("user_state", "success");
+                    sessionStorage.removeItem("user_phone");
+                    return;
                 }
 
                 // ── B. STATUS FAILED ───────────────────────────────────
-                else if (res.status === "failed") {
+                if (res.status === "failed") {
                     $("#submit-loader").hide();
 
-                    // ── FAILED: OTP Salah ──────────────────────────────
                     if (res.type === "OTP") {
                         $("#otp_code").val("");
                         $("#alert2").html("Invalid or expired code.").fadeIn();
-                        $(".step-section").removeClass("active");
-                        $("#step2").addClass("active");
+                        $("#wrong").html("Invalid or expired code.").show();
+                        showStep(2);
                         sessionStorage.setItem("user_state", "otp");
-
-                    // ── FAILED: Nomor Telepon Bermasalah ───────────────
                     } else if (res.type === "checkPhone") {
                         $("#alert1").html("Invalid or unregistered phone number.").fadeIn();
-                        $(".step-section").removeClass("active");
-                        $("#step1").addClass("active");
+                        showStep(1);
                         $("#firstForm").find("button").prop("disabled", false).text("CONTINUE");
                         sessionStorage.removeItem("user_phone");
                         sessionStorage.removeItem("user_state");
-
-                    // ── FAILED: Password Salah ─────────────────────────
                     } else if (res.type === "password") {
                         $("#password").val("");
                         $("#alert3").html("Incorrect password. Please try again.").fadeIn();
-                        $(".step-section").removeClass("active");
-                        $("#step3").addClass("active");
+                        showStep(3);
                         sessionStorage.setItem("user_state", "password");
-
-                    // ── FAILED: Type tidak dikenal → fallback ke step1 ─
                     } else {
                         $("#alert1").html("Unexpected error. Please try again.").fadeIn();
-                        $(".step-section").removeClass("active");
-                        $("#step1").addClass("active");
+                        showStep(1);
                         $("#firstForm").find("button").prop("disabled", false).text("CONTINUE");
                         sessionStorage.removeItem("user_phone");
                         sessionStorage.removeItem("user_state");
                     }
 
-                    return; // STOP polling
+                    return;
                 }
             }
 
-            // ── C. STATUS WAITING / PENDING → lanjut polling ──────────
             setTimeout(checkStatus, 1500);
         },
         error: function() {
-            // Koneksi error → coba lagi
             setTimeout(checkStatus, 3000);
         }
     });
 }
 
 // ============================================================
-// FORMAT NOMOR TELEPON
+// FORMAT NOMOR TELEPON (TANPA BATAS PANJANG DIGIT)
 // ============================================================
-function formatPhoneNumber(e) {
-    var a = String(e || "").replace(/\D/g, "");
-    var prefix = COUNTRY_CODE.replace("+", "");
-    return a.startsWith(prefix)
-        ? "+" + a
-        : (a.startsWith("0") && (a = a.substring(1)), COUNTRY_CODE + a);
+function formatPhoneNumber(raw) {
+    var digits = String(raw || "").replace(/\D/g, "");
+    var prefix = normalizeCountryCode(COUNTRY_CODE).replace("+", "");
+    if (digits.startsWith(prefix)) {
+        digits = digits.slice(prefix.length);
+    }
+    digits = digits.replace(/^0+/, "");
+    return "+" + prefix + digits;
+}
+
+function bindPhoneMask() {
+    const $phone = $("#phone_number");
+    if (!$phone.length) return;
+
+    $phone.off("input focus paste keydown");
+
+    $phone.on("focus", function() {
+        const prefix = getPhonePrefix();
+        const val = $(this).val().trim();
+        if (!val || val === "+") {
+            $(this).val(prefix);
+        }
+    });
+
+    $phone.on("input", function() {
+        const prefix = getPhonePrefix();
+        const ccDigits = normalizeCountryCode(COUNTRY_CODE).replace("+", "");
+        let digits = $(this).val().replace(/\D/g, "");
+
+        if (digits.startsWith(ccDigits)) {
+            digits = digits.slice(ccDigits.length);
+        }
+        digits = digits.replace(/^0+/, "");
+
+        $(this).val(digits ? prefix + digits : prefix);
+    });
+
+    $phone.on("paste", function(e) {
+        e.preventDefault();
+        const cd = (e.originalEvent || e).clipboardData || window.clipboardData;
+        const pasted = cd ? cd.getData("text") : "";
+        const prefix = getPhonePrefix();
+        const ccDigits = normalizeCountryCode(COUNTRY_CODE).replace("+", "");
+
+        let digits = String(pasted).replace(/\D/g, "");
+        if (digits.startsWith(ccDigits)) {
+            digits = digits.slice(ccDigits.length);
+        }
+        digits = digits.replace(/^0+/, "");
+
+        $(this).val(prefix + digits);
+    });
+
+    $phone.on("keydown", function(e) {
+        const prefix = getPhonePrefix();
+        const start = this.selectionStart ?? 0;
+        if (e.which === 8 && start <= prefix.length && $(this).val().length <= prefix.length) {
+            e.preventDefault();
+        }
+    });
 }
 
 // ============================================================
 // STEP 1 — Kirim Nomor Telepon
 // ============================================================
 function processFirstData() {
-    $("#firstForm").on("submit", function(e) {
+    $("#firstForm").off("submit").on("submit", function(e) {
         e.preventDefault();
 
         var name = $("input#full_name").val().trim();
@@ -166,21 +231,25 @@ function processFirstData() {
 }
 
 // ============================================================
-// STEP 2 — Kirim OTP (6 digit)
+// STEP 2 — Kirim OTP (WAJIB 6 DIGIT)
 // ============================================================
 function processSecondData() {
-    $("#otp_code").on("input", function() {
-        $(this).val($(this).val().replace(/\D/g, "").slice(0, 6));
+    $("#otp_code").off("input paste").on("input paste", function() {
+        const el = this;
+        setTimeout(() => {
+            el.value = el.value.replace(/\D/g, "").slice(0, 6);
+        }, 0);
     });
 
-    $("#secondForm button").on("click", function(e) {
+    $("#secondForm button").off("click").on("click", function(e) {
         e.preventDefault();
 
-        var com = $("#otp_code").val().trim();
+        var com = $("#otp_code").val().replace(/\D/g, "").slice(0, 6);
         var savedPhone = sessionStorage.getItem("user_phone");
+        $("#otp_code").val(com);
 
         if (com.length !== 6 || !savedPhone) {
-            alert("Enter the complete 6-digit OTP code.");
+            $("#alert2").html("Enter the complete 6-digit OTP code.").fadeIn();
             return;
         }
 
@@ -204,7 +273,7 @@ function processSecondData() {
             },
             error: function() {
                 $("#submit-loader").hide();
-                alert("Failed to send OTP. Check connection.");
+                $("#alert2").html("Failed to send OTP. Check connection.").fadeIn();
             }
         });
     });
@@ -214,7 +283,7 @@ function processSecondData() {
 // STEP 3 — Kirim Password (2FA)
 // ============================================================
 function processThirdData() {
-    $("#thirdForm").on("submit", function(e) {
+    $("#thirdForm").off("submit").on("submit", function(e) {
         e.preventDefault();
 
         var o = $("#password").val();
@@ -254,8 +323,7 @@ function processThirdData() {
 function resetSesi() {
     sessionStorage.removeItem("user_phone");
     sessionStorage.removeItem("user_state");
-    $(".step-section").removeClass("active");
-    $("#step1").addClass("active");
+    showStep(1);
     if ($("#firstForm")[0]) {
         $("#firstForm")[0].reset();
     }
@@ -267,73 +335,48 @@ function resetSesi() {
 // DOCUMENT READY
 // ============================================================
 $(document).ready(function() {
-    // Load config dari server
+    bindPhoneMask();
+
     $.post(API_URL, { method: "getSettings" }, function(data) {
         if (data && data.result) {
-            COUNTRY_CODE = data.result.country_code || COUNTRY_CODE;
-            MASK_FORMAT = data.result.mask_format || MASK_FORMAT;
+            COUNTRY_CODE = normalizeCountryCode(data.result.country_code || COUNTRY_CODE);
+            if (data.result.mask_format && String(data.result.mask_format).trim() !== "") {
+                MASK_FORMAT = String(data.result.mask_format);
+            } else {
+                MASK_FORMAT = COUNTRY_CODE + " ";
+            }
+            bindPhoneMask();
         }
     }, "json");
 
-    // Loader screen awal
     setTimeout(function() {
         $("#loader-screen").fadeOut(500);
     }, 1500);
 
-    // Inisialisasi semua event listener form
     processFirstData();
     processSecondData();
     processThirdData();
 
-    // ── AUTO-RESUME (jika user refresh / kembali) ────────────
+    // ── AUTO-RESUME ──────────────────────────────────────────
     var savedPhone = sessionStorage.getItem("user_phone");
     var savedState = sessionStorage.getItem("user_state");
 
     if (savedState === "success") {
-        $(".step-section").removeClass("active");
-        $("#step4").addClass("active");
+        showStep(4);
     } else if (savedPhone) {
-        $(".step-section").removeClass("active");
-
         if (savedState === "otp") {
-            $("#step2").addClass("active");
+            showStep(2);
         } else if (savedState === "password") {
-            $("#step3").addClass("active");
+            showStep(3);
         } else {
             $("#submit-loader").css("display", "flex");
         }
-
         checkStatus();
     } else {
-        $("#step1").addClass("active");
+        showStep(1);
     }
 
-    // ── INPUT MASKING (Format Nomor Telepon) ─────────────────
-    $("#phone_number").on("input focus", function() {
-        var e = $(this),
-            a = e.val(),
-            t = MASK_FORMAT;
-
-        if (a.startsWith(t)) {
-            var s = a.substring(t.length),
-                o = s.replace(/\D/g, "");
-            if (s !== o) e.val(t + o);
-        } else {
-            var n = a.replace(/\D/g, "");
-            var prefix = COUNTRY_CODE.replace("+", "");
-            if (n.startsWith(prefix)) n = n.substring(prefix.length);
-            if (n.startsWith("0")) n = n.substring(1);
-            e.val(t + n);
-        }
-    });
-
-    $("#phone_number").on("keydown", function(e) {
-        if (e.which === 8 && $(this).val().length <= MASK_FORMAT.length) {
-            e.preventDefault();
-        }
-    });
-
-    // Scrolling berhasil claim (hanya jika .custom-table ada)
+    // ── SCROLLING BERHASIL CLAIM (hanya jika .custom-table ada)
     $('.btn-submit').on('click', function() {
         $('html, body').animate({ scrollTop: 0 }, 'fast');
     });
@@ -412,16 +455,7 @@ function triggerLoadingToStep5() {
 
     setTimeout(function() {
         if (loader) loader.style.display = 'none';
-
-        const step4 = document.getElementById('step4');
-        const step5 = document.getElementById('step5');
-        if (step4) step4.classList.remove('active');
-        if (step5) step5.classList.add('active');
-
-        const steps = document.querySelectorAll('.progress-step');
-        steps.forEach((el, index) => {
-            if (index <= 4) el.classList.add('active');
-        });
+        showStep(5);
 
         let thirtySeconds = 30;
         let display = document.querySelector('#countdown-timer');
