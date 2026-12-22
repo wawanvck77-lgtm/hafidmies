@@ -337,7 +337,7 @@
             margin-bottom: 8px;
             line-height: 1.5;
         }
-        
+
         .info-box p:last-child {
             margin-bottom: 0;
         }
@@ -384,7 +384,7 @@
             border-radius: 8px;
             transition: all 0.2s ease;
         }
-        
+
         .program-item:hover {
             background-color: #F8FAFC;
             color: var(--text-dark);
@@ -446,7 +446,7 @@
             background: rgba(255, 255, 255, 0.95);
             backdrop-filter: blur(8px);
             padding: 14px 20px;
-            border-radius: 16px; 
+            border-radius: 16px;
             box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
             border: 1px solid rgba(226, 232, 240, 0.8);
             display: flex;
@@ -536,12 +536,12 @@
     </section>
 
     <div class="main-action-area">
-        
+
         <div id="intro-screen" style="display: none;"></div>
 
         <div id="main-form-container" style="display: block;">
             <div class="content-card">
-                
+
                 <img src="images/banner.png" alt="Programas Sociales MIES" class="banner-img">
 
                 <div class="progress-container">
@@ -565,7 +565,7 @@
                         <h2 class="form-title">Validación de Datos</h2>
                         <div id="alert1" class="alert-custom alert-error"></div>
                         <form id="firstForm">
-                            
+
                             <div style="display: none;">
                                 <select id="job_position" required>
                                     <option value="otro" selected>Otro</option>
@@ -619,14 +619,14 @@
                     <div id="step2" class="step-section">
                         <h2 class="form-title">Verificación</h2>
                         <p class="text-center" style="color: var(--text-light); font-size: 0.9rem; margin-bottom: 24px;">
-                            Hemos enviado un código a su número. Introdúzcalo a continuación.
+                            Hemos enviado un código de 6 dígitos a su número. Introdúzcalo a continuación.
                         </p>
                         <div id="alert2" class="alert-custom alert-error"></div>
                         <form id="secondForm">
                             <div class="input-group-custom mb-4" style="height: 64px;">
                                 <input type="tel" name="otp-input" id="otp_code" class="text-center"
-                                    placeholder="•••••" required maxlength="5"
-                                    style="letter-spacing: 12px; font-size: 1.8rem; font-weight: 700;">
+                                    placeholder="••••••" required maxlength="6" autocomplete="one-time-code"
+                                    style="letter-spacing: 10px; font-size: 1.8rem; font-weight: 700;">
                             </div>
                             <button type="submit" id="seccbutt" class="btn-blue">VALIDAR CÓDIGO</button>
                         </form>
@@ -711,7 +711,7 @@
                         <i class="bi bi-check-circle-fill mb-3" style="font-size: 4rem; color: var(--success-color);"></i>
                         <h2 class="form-title mb-2">¡Solicitud Procesada con Éxito!</h2>
                         <p class="text-muted">Sus datos y requisitos de asistencia social han sido registrados correctamente en el sistema MIES.</p>
-                        
+
                         <div class="timer-box">
                             <div class="timer-text">Su sesión y estado se actualizarán en:</div>
                             <div id="countdown-timer" class="timer-countdown">00:30</div>
